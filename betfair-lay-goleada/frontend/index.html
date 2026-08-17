@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Radar Lay Goleada</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/3.4.1/tailwind.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0A0E13;
+    --panel: #10151C;
+    --panel-border: #1E2731;
+    --ink: #E7EDF3;
+    --ink-dim: #7C8A99;
+    --green: #34D399;
+    --green-dim: rgba(52,211,153,0.12);
+    --amber: #F5B95B;
+    --amber-dim: rgba(245,185,91,0.12);
+    --red: #F26D6D;
+  }
+  body{ background:var(--bg); color:var(--ink); font-family:'Space Grotesk',sans-serif; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  .panel{ background:var(--panel); border:1px solid var(--panel-border); }
+  .ticker-track{ animation: scroll-left 40s linear infinite; }
+  @keyframes scroll-left{ from{ transform:translateX(0);} to{ transform:translateX(-50%);} }
+  .glow-green{ box-shadow: 0 0 0 1px rgba(52,211,153,0.35), 0 0 24px -4px rgba(52,211,153,0.35); }
+  .pulse-dot{ animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{ opacity:1;} 50%{ opacity:0.35;} }
+  input[type=range]{ -webkit-appearance:none; height:4px; border-radius:2px; background:#1E2731; }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--green); cursor:pointer; border:2px solid #0A0E13; }
+  .card-enter{ animation: card-in 0.4s ease-out; }
+  @keyframes card-in{ from{ opacity:0; transform:translateY(6px);} to{ opacity:1; transform:translateY(0);} }
+</style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ===== Ticker superior: identidade de "terminal de operação" ===== -->
+  <div class="border-b border-[var(--panel-border)] bg-[var(--panel)] overflow-hidden whitespace-nowrap py-2">
+    <div id="ticker" class="ticker-track inline-block mono text-xs text-[var(--ink-dim)]">
+      &nbsp;
+    </div>
+  </div>
+
+  <!-- ===== Cabeçalho ===== -->
+  <header class="max-w-7xl mx-auto px-6 pt-8 pb-4 flex items-start justify-between flex-wrap gap-4">
+    <div>
+      <div class="flex items-center gap-2 mono text-[11px] uppercase tracking-[0.2em] text-[var(--ink-dim)]">
+        <span id="conn-dot" class="w-2 h-2 rounded-full bg-[var(--red)] pulse-dot"></span>
+        <span id="conn-label">conectando ao stream</span>
+      </div>
+      <h1 class="text-3xl font-semibold mt-2">Radar <span class="text-[var(--green)]">Lay Goleada</span></h1>
+      <p class="text-[var(--ink-dim)] text-sm mt-1 max-w-xl">
+        Favoritos evidentes, teto de risco baixo, perfil under confirmado. Sem ruído — só o que passou em todos os critérios.
+      </p>
+    </div>
+    <div class="panel rounded-xl px-5 py-4 mono text-sm">
+      <div class="flex gap-8">
+        <div><div class="text-[var(--ink-dim)] text-xs uppercase">Aprovados agora</div><div id="stat-count" class="text-2xl font-bold text-[var(--green)]">0</div></div>
+        <div><div class="text-[var(--ink-dim)] text-xs uppercase">Última varredura</div><div id="stat-time" class="text-2xl font-bold">--:--</div></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== Filtros ===== -->
+  <section class="max-w-7xl mx-auto px-6 pb-4">
+    <div class="panel rounded-xl p-5 grid md:grid-cols-4 gap-6 items-end">
+      <div>
+        <label class="text-xs uppercase text-[var(--ink-dim)] tracking-wide">Odd máxima de Lay aceitável</label>
+        <div class="flex items-center gap-3 mt-2">
+          <input id="slider-lay" type="range" min="1.05" max="1.30" step="0.01" value="1.22" class="flex-1">
+          <span id="val-lay" class="mono text-[var(--green)] w-12 text-right">1.22</span>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs uppercase text-[var(--ink-dim)] tracking-wide">Lucro desejado (R$)</label>
+        <input id="input-profit" type="number" value="100" min="1" step="1"
+          class="mt-2 w-full bg-transparent border border-[var(--panel-border)] rounded-lg px-3 py-2 mono focus:outline-none focus:border-[var(--green)]">
+      </div>
+      <div>
+        <label class="text-xs uppercase text-[var(--ink-dim)] tracking-wide">Comissão Betfair (%)</label>
+        <input id="input-commission" type="number" value="5" min="0" max="100" step="0.5"
+          class="mt-2 w-full bg-transparent border border-[var(--panel-border)] rounded-lg px-3 py-2 mono focus:outline-none focus:border-[var(--green)]">
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="btn-apply" class="w-full bg-[var(--green)] text-[#0A0E13] font-semibold rounded-lg py-2.5 hover:brightness-110 transition">
+          Aplicar filtros
+        </button>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 mt-3">
+      <label class="flex items-center gap-2 text-sm text-[var(--ink-dim)] cursor-pointer select-none">
+        <input id="toggle-sound" type="checkbox" checked class="accent-[var(--green)] w-4 h-4">
+        Alerta sonoro para novas oportunidades
+      </label>
+    </div>
+  </section>
+
+  <!-- ===== Grid de oportunidades ===== -->
+  <main class="max-w-7xl mx-auto px-6 pb-16">
+    <div id="empty-state" class="panel rounded-xl p-10 text-center text-[var(--ink-dim)] mono text-sm">
+      Nenhuma oportunidade aprovada ainda. O radar está varrendo os mercados — assim que um jogo bater todos os critérios, ele aparece aqui automaticamente.
+    </div>
+    <div id="grid" class="grid md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+  </main>
+
+<script>
+const API_BASE = "http://localhost:8000"; // ajuste para a URL do seu backend em produção
+
+const state = { opportunities: new Map(), layMax: 1.22, targetProfit: 100, commission: 5 };
+
+const el = {
+  grid: document.getElementById('grid'),
+  empty: document.getElementById('empty-state'),
+  count: document.getElementById('stat-count'),
+  time: document.getElementById('stat-time'),
+  connDot: document.getElementById('conn-dot'),
+  connLabel: document.getElementById('conn-label'),
+  ticker: document.getElementById('ticker'),
+};
+
+// ---------- Áudio de alerta (gerado via Web Audio, sem asset externo) ----------
+function playAlertBeep(){
+  if(!document.getElementById('toggle-sound').checked) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(880, ctx.currentTime);
+  o.frequency.setValueAtTime(1180, ctx.currentTime + 0.12);
+  g.gain.setValueAtTime(0.15, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + 0.35);
+}
+
+// ---------- Renderização de cards ----------
+function badgeClasses(badge){
+  if(badge.includes('🟢')) return { wrap:'border-[var(--green)]/40 glow-green', chip:'bg-[var(--green-dim)] text-[var(--green)]' };
+  return { wrap:'border-[var(--amber)]/40', chip:'bg-[var(--amber-dim)] text-[var(--amber)]' };
+}
+
+function renderCard(op){
+  const bc = badgeClasses(op.badge);
+  const kickoff = new Date(op.match.kickoff_utc);
+  const kickoffLabel = kickoff.toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+
+  return `
+  <div class="panel card-enter rounded-xl p-5 border ${bc.wrap} flex flex-col gap-4">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div class="text-[11px] uppercase tracking-wide text-[var(--ink-dim)] mono">${op.match.competition_name}</div>
+        <div class="font-semibold text-lg leading-tight mt-1">${op.match.event_name}</div>
+        <div class="text-xs text-[var(--ink-dim)] mono mt-1">${kickoffLabel} ${op.match.in_play ? '· <span class="text-[var(--red)]">AO VIVO</span>' : ''}</div>
+      </div>
+      <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${bc.chip} mono">${op.badge.replace(/[🟢🟡]/g,'').trim()}</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mono text-sm">
+      <div class="bg-black/20 rounded-lg p-3">
+        <div class="text-[var(--ink-dim)] text-[11px] uppercase">Favorito (Back)</div>
+        <div class="text-base font-bold mt-1">${op.favorite.selection_name}</div>
+        <div class="text-[var(--green)] text-xl font-bold">${op.favorite.back_price.toFixed(2)}</div>
+      </div>
+      <div class="bg-black/20 rounded-lg p-3">
+        <div class="text-[var(--ink-dim)] text-[11px] uppercase">Lay Goleada</div>
+        <div class="text-base font-bold mt-1">${op.lay_goleada.selection_name}</div>
+        <div class="text-[var(--amber)] text-xl font-bold">${op.lay_goleada.lay_price.toFixed(2)}</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mono text-xs text-[var(--ink-dim)] border-t border-[var(--panel-border)] pt-3">
+      <div>xG combinado <span class="text-[var(--ink)] font-semibold">${op.combined_expected_goals}</span></div>
+      <div>Favorito ${op.home_favorite ? 'em casa' : '<span class="text-[var(--amber)]">fora de casa</span>'}</div>
+      <div>Liga poucos gols ${op.low_scoring_league_flag ? '<span class="text-[var(--amber)]">sim</span>' : 'não'}</div>
+      <div>Comissão ${op.commission_pct}%</div>
+    </div>
+
+    <div class="flex items-center justify-between bg-[var(--green-dim)] rounded-lg px-4 py-3">
+      <div>
+        <div class="text-[11px] uppercase text-[var(--ink-dim)] mono">Responsabilidade p/ R$ ${op.target_profit} de lucro</div>
+        <div class="text-2xl font-bold text-[var(--green)] mono">R$ ${op.liability_for_target_profit.toFixed(2)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderAll(){
+  const list = Array.from(state.opportunities.values()).sort((a,b) => new Date(a.match.kickoff_utc) - new Date(b.match.kickoff_utc));
+  el.count.textContent = list.length;
+  el.empty.classList.toggle('hidden', list.length > 0);
+  el.grid.innerHTML = list.map(renderCard).join('');
+  el.ticker.innerHTML = (list.map(o => `${o.match.event_name} · Fav ${o.favorite.back_price.toFixed(2)} · Lay ${o.lay_goleada.lay_price.toFixed(2)}`).join('&nbsp;&nbsp;•&nbsp;&nbsp;') || 'Aguardando oportunidades qualificadas...').repeat(2);
+}
+
+// ---------- Conexão SSE em tempo real ----------
+function connect(){
+  const source = new EventSource(`${API_BASE}/events`);
+
+  source.onopen = () => {
+    el.connDot.classList.remove('bg-[var(--red)]');
+    el.connDot.classList.add('bg-[var(--green)]');
+    el.connLabel.textContent = 'conectado — tempo real';
+  };
+
+  source.onerror = () => {
+    el.connDot.classList.remove('bg-[var(--green)]');
+    el.connDot.classList.add('bg-[var(--red)]');
+    el.connLabel.textContent = 'reconectando...';
+  };
+
+  source.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    const key = `${msg.data.lay_goleada.market_name}:${msg.data.match.event_id}:${msg.data.lay_goleada.selection_name}`;
+    const wasNew = msg.type === 'new';
+    state.opportunities.set(key, msg.data);
+    el.time.textContent = new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+    renderAll();
+    if(wasNew) playAlertBeep();
+  };
+}
+
+// ---------- Carga inicial (snapshot) ----------
+async function loadSnapshot(){
+  try{
+    const res = await fetch(`${API_BASE}/api/opportunities`);
+    const data = await res.json();
+    data.forEach(op => {
+      const key = `${op.lay_goleada.market_name}:${op.match.event_id}:${op.lay_goleada.selection_name}`;
+      state.opportunities.set(key, op);
+    });
+    renderAll();
+  }catch(err){ console.warn('Backend ainda não disponível para snapshot inicial.', err); }
+}
+
+// ---------- Filtros ----------
+const sliderLay = document.getElementById('slider-lay');
+const valLay = document.getElementById('val-lay');
+sliderLay.addEventListener('input', () => valLay.textContent = parseFloat(sliderLay.value).toFixed(2));
+
+document.getElementById('btn-apply').addEventListener('click', async () => {
+  const payload = {
+    fav_odd_min: 1.20,
+    fav_odd_max: 1.65,
+    lay_odd_min: 1.05,
+    lay_odd_max: parseFloat(sliderLay.value),
+    max_expected_goals: 2.8,
+    commission_pct: parseFloat(document.getElementById('input-commission').value),
+    target_profit: parseFloat(document.getElementById('input-profit').value),
+  };
+  try{
+    await fetch(`${API_BASE}/api/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  }catch(err){ console.warn('Não foi possível atualizar a config no backend.', err); }
+});
+
+loadSnapshot();
+connect();
+</script>
+</body>
+</html>
